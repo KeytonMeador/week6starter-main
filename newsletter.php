@@ -1,29 +1,40 @@
-<?php 
-    $user ='';
-    $email ='';
-    $errors= [];
-    if ($_SERVER ['REQUEST_METHOD'] === 'POST')
-    {
-        $user = $_POST['user'] ?? '';
-        $email = $_POST['email'] ?? '';
-        if(trim($user) === '')
-        {
-            $errors[] = 'Username is required';
-        }
+<?php
+// Escape for HTML output
+function esc_html(string $stringToChange): string {
+    return htmlspecialchars($stringToChange, ENT_QUOTES, 'UTF-8');
+}
 
-        if(trim($email) === '')
-        {
-            $errors[] = 'Email is required';
-        }
+$user = '';
+$email = '';
+$errors = [];
 
-        if(empty($errors))
-        {
-            // Example of PRG - POST --> Redirect --> GET
-            $qs = "ok=1&user=" . urlencode($user) . "&email=" . urlencode($email);
-            header('Location: newsletter.php?' . $qs);
-            exit;
-        }
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $user = filter_input(INPUT_POST, 'user', FILTER_UNSAFE_RAW); // string|null
+    $email = filter_input(INPUT_POST, 'email', FILTER_VALIDATE_EMAIL); // string|false|null
+
+    if ($user === null || trim($user) === '') {
+        $errors['user'] = 'Username is required.';
     }
+
+    if ($email === null || $email === false) {
+        $errors['email'] = 'Please enter a valid email address.';
+    }
+
+    if (empty($errors)) {
+        // PRG - POST --> Redirect --> GET
+        $qs = http_build_query([
+            'ok' => 1,
+            'user' => $user,
+            'email' => $email
+        ]);
+        header('Location: newsletter.php?' . $qs);
+        exit;
+    }
+} else {
+    // Sticky fields for GET (after redirect)
+    $user = $_GET['user'] ?? '';
+    $email = $_GET['email'] ?? '';
+}
 ?>
 
 <!doctype html>
@@ -43,42 +54,37 @@
         <!-- FLASH MESSAGE -->
         <?php if (isset($_GET['ok']) && $_GET['ok'] == '1'): ?>
             <div class="alert alert-success">
-                Thank you <?= $_GET['user']; ?> for subscribing with <?= $_GET['email']; ?>!
+                Thank you <?= esc_html($_GET['user'] ?? 'friend'); ?> for subscribing with <?= esc_html($_GET['email'] ?? ''); ?>!
             </div>
-
         <?php endif; ?>
         <!-- END FLASH MESSAGE -->
 
         <!-- Error Message -->
-        <?php if (($errors)): ?>
+        <?php if (!empty($errors)): ?>
             <div class="alert alert-danger">
-                Please fix:
+                <strong>Please fix:</strong>
                 <ul>
                     <?php foreach ($errors as $msg): ?>
-                        <li><?= $msg; ?></li>
+                        <li><?= esc_html($msg); ?></li>
                     <?php endforeach; ?>
                 </ul>
             </div>
-        
         <?php endif; ?>
         
-        <?php if ($_SERVER ['REQUEST_METHOD'] !== 'POST' || $errors): ?>
-           
-
-        <form action="newsletter.php" method="post" class="mb-3">
-            <label class="form-label">Username
-                <input class="form-control" type="text" name="user" value=<?=$user?>>
-            </label>
-            <label class="form-label mt-2">Email
-                <input class="form-control" type="text" name="email">
-            </label>
-            <button class="btn btn-primary mt-3" type="submit">Subscribe</button>
-        </form>
-    
-    <?php else: ?>
-        <h2>Raw POST</h2>
-        <pre><?php var_dump($_POST); ?></pre>
-    <?php endif; ?>
+        <?php if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $errors): ?>
+            <form action="newsletter.php" method="post" class="mb-3">
+                <label class="form-label">Username
+                    <input class="form-control" type="text" name="user" value="<?= esc_html($user) ?>">
+                </label>
+                <label class="form-label mt-2">Email
+                    <input class="form-control" type="text" name="email" value="<?= esc_html($email) ?>">
+                </label>
+                <button class="btn btn-primary mt-3" type="submit">Subscribe</button>
+            </form>
+        <?php else: ?>
+            <h2>Raw POST</h2>
+            <pre><?php var_dump($_POST); ?></pre>
+        <?php endif; ?>
     </div>
 </body>
 
